@@ -910,8 +910,19 @@ export async function generatePGRReport(data: PGRReportData): Promise<void> {
       checkPage(40);
       drawSubSection(`Setor: ${dept}`);
 
-      const deptResponses = data.responses.filter(r => r.department === dept);
+      const deptResponses = data.responses.filter(r => {
+        if (Array.isArray(r.departments) && r.departments.length > 0) {
+          return r.departments.includes(dept);
+        }
+        return r.department === dept;
+      });
       const deptAnswers = deptResponses.flatMap(r => r.answers);
+
+      if (deptResponses.length === 0) {
+        drawText('Setor sem respostas registradas no período. Não é possível classificar as dimensões; recomenda-se reforçar a comunicação e reabrir a coleta para este GHE.', 5);
+        y += 5;
+        return;
+      }
       
       const criticalCats = CATEGORIES.filter(cat => {
         const avg = calculateCategoryAverage(deptAnswers, cat, data.wordingVariant);
@@ -978,20 +989,31 @@ export async function generatePGRReport(data: PGRReportData): Promise<void> {
   pdf.setFontSize(8);
   pdf.setFont('helvetica', 'bold');
   setColor(0, 0, 0);
-  const sstLines = pdf.splitTextToSize(data.sstName || 'Responsável Técnico SST', pw / 2 - m - 34);
-  sstLines.forEach((line: string) => { pdf.text(line, leftCx, y, { align: 'center' }); y += 4; });
-  pdf.text('Representante Legal da Empresa', rightCx, y - (sstLines.length - 1) * 4, { align: 'center' });
+  let leftSignatureY = y;
+  let rightSignatureY = y;
+  const signatureWidth = pw / 2 - m - 34;
+  const sstLines = pdf.splitTextToSize(data.sstName || 'Responsável Técnico SST', signatureWidth);
+  sstLines.forEach((line: string) => {
+    pdf.text(line, leftCx, leftSignatureY, { align: 'center' });
+    leftSignatureY += 4;
+  });
+  pdf.text('Representante Legal da Empresa', rightCx, rightSignatureY, { align: 'center' });
+  rightSignatureY += 4;
 
   pdf.setFont('helvetica', 'normal');
   setColor(80, 80, 80);
-  if (data.sstCpf) { pdf.text(`CPF: ${data.sstCpf}`, leftCx, y, { align: 'center' }); y += 4; }
-  if (data.sstRegistration) { pdf.text(`Registro MTE: ${data.sstRegistration}`, leftCx, y, { align: 'center' }); y += 4; }
+  if (data.sstCpf) { pdf.text(`CPF: ${data.sstCpf}`, leftCx, leftSignatureY, { align: 'center' }); leftSignatureY += 4; }
+  if (data.sstRegistration) { pdf.text(`Registro MTE: ${data.sstRegistration}`, leftCx, leftSignatureY, { align: 'center' }); leftSignatureY += 4; }
 
   pdf.setFont('helvetica', 'bold');
   setColor(0, 0, 0);
-  pdf.text(`${data.assessment.companyName}`, rightCx, y - 4, { align: 'center' });
+  const companyLines = pdf.splitTextToSize(data.assessment.companyName, signatureWidth);
+  companyLines.forEach((line: string) => {
+    pdf.text(line, rightCx, rightSignatureY, { align: 'center' });
+    rightSignatureY += 4;
+  });
 
-  y += 8;
+  y = Math.max(leftSignatureY, rightSignatureY) + 8;
   pdf.setFont('helvetica', 'normal');
   setColor(80, 80, 80);
   pdf.text(`Local e Data: _______________, ${new Date().toLocaleDateString('pt-BR')}`, m + 20, y);
