@@ -10,5 +10,5 @@
 - [x] Verify payment evidence and prevent repeated Purchase events.
 - [x] Recreate paused Meta ad sets optimized for paid purchases and pause the checkout-start ad sets.
 - [x] Validate pending-payment behavior and deploy the corrected payment checks.
-- [ ] Publish the site correction and activate the replacement ad sets after the security publication decision.
-- [ ] Fix the flagged public assessment/invitation access and unsafe write policies before publishing.
+- [x] Publish the site correction and activate the replacement ad sets after the security publication decision.
+- [x] Fix the flagged public assessment/invitation access and unsafe write policies before publishing.
