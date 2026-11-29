@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { assessmentSubmissionClient } from '@/lib/assessmentSubmissionClient';
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -158,7 +159,8 @@ export default function BurnoutForm() {
       setSubmitting(true);
       
       // Generate unique token
-      const respondentToken = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const respondentToken = crypto.randomUUID();
+      const submission = assessmentSubmissionClient(respondentToken);
       
       // Calculate total score and risk level
       const answersList = Object.entries(answers).map(([questionNumber, value]) => ({
@@ -170,7 +172,7 @@ export default function BurnoutForm() {
       const riskLevel = getBurnoutRiskLevel(totalScore);
       
       // Insert response
-      const { data: response, error: responseError } = await supabase
+      const { data: response, error: responseError } = await submission
         .from('burnout_responses')
         .insert({
           assessment_id: assessmentId,
@@ -192,7 +194,7 @@ export default function BurnoutForm() {
         answer_value: value
       }));
       
-      const { error: answersError } = await supabase
+      const { error: answersError } = await submission
         .from('burnout_answers')
         .insert(answersToInsert);
         
@@ -256,14 +258,15 @@ export default function BurnoutForm() {
   const handleAiComplete = async (aiAnswers: Record<number, number>) => {
     try {
       setSubmitting(true);
-      const respondentToken = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const respondentToken = crypto.randomUUID();
+      const submission = assessmentSubmissionClient(respondentToken);
       const answersList = Object.entries(aiAnswers).map(([qn, v]) => ({ questionNumber: parseInt(qn), value: v }));
       const totalScore = calculateTotalScore(answersList);
       const riskLevel = getBurnoutRiskLevel(totalScore);
-      const { data: response, error: re } = await supabase.from('burnout_responses').insert({ assessment_id: assessmentId, department: selectedDepartment || null, respondent_token: respondentToken, total_score: totalScore, risk_level: riskLevel, completed_at: new Date().toISOString() }).select().single();
+      const { data: response, error: re } = await submission.from('burnout_responses').insert({ assessment_id: assessmentId, department: selectedDepartment || null, respondent_token: respondentToken, total_score: totalScore, risk_level: riskLevel, completed_at: new Date().toISOString() }).select().single();
       if (re) throw re;
       const data = Object.entries(aiAnswers).map(([qn, v]) => ({ response_id: response.id, question_number: parseInt(qn), answer_value: v }));
-      const { error: ae } = await supabase.from('burnout_answers').insert(data);
+      const { error: ae } = await submission.from('burnout_answers').insert(data);
       if (ae) throw ae;
       setIsCompleted(true);
     } catch (e) { console.error(e); toast({ title: 'Erro ao enviar', variant: 'destructive' }); }

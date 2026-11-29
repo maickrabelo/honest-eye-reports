@@ -22,6 +22,27 @@
       "when": 1795392442565,
       "tag": "0002_subscriptions_promo",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795925184911,
+      "tag": "0003_scope_public_assessment_capabilities",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795925272264,
+      "tag": "0004_allow_valid_burnout_scale",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795925363088,
+      "tag": "0005_restrict_answer_reads_to_authenticated",
+      "breakpoints": true
     }
   ]
 }

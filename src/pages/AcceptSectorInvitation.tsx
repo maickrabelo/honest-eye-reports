@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { assessmentSubmissionClient } from '@/lib/assessmentSubmissionClient';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,7 +24,7 @@ export default function AcceptSectorInvitation() {
     if (!token) return;
     (async () => {
       try {
-        const { data: inv } = await supabase
+        const { data: inv } = await assessmentSubmissionClient(token, true)
           .from('sector_viewer_invitations').select('*').eq('token', token).maybeSingle();
         if (!inv) { toast({ title: 'Convite não encontrado', variant: 'destructive' }); return; }
         if (inv.status !== 'pending') { toast({ title: 'Convite já utilizado ou revogado', variant: 'destructive' }); return; }

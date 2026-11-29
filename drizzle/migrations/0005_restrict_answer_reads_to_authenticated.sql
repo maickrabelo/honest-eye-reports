@@ -1,0 +1,2 @@
+REVOKE SELECT ON public.hseit_answers,public.copsoq_answers,public.burnout_answers FROM anon;
+DO $$ DECLARE p record; BEGIN FOR p IN SELECT tablename,policyname FROM pg_policies WHERE schemaname='public' AND tablename IN ('hseit_answers','copsoq_answers','burnout_answers') AND cmd='SELECT' LOOP EXECUTE format('ALTER POLICY %I ON public.%I TO authenticated',p.policyname,p.tablename); END LOOP; END $$;

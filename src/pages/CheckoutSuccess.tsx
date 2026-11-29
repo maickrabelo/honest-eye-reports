@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { CheckCircle, Mail, ArrowRight, Loader2, Clock } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { fbqTrack } from '@/lib/metaPixel';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const POLL_INTERVAL_MS = 5000;
 const POLL_MAX_MS = 5 * 60 * 1000;
@@ -15,6 +16,14 @@ const CheckoutSuccess = () => {
   const subId = params.get('sub') || params.get('session_id');
   const [status, setStatus] = useState<'pending' | 'active' | 'failed'>('pending');
   const [info, setInfo] = useState<{ email?: string; planName?: string; invoiceUrl?: string }>({});
+  const [purchaseProof, setPurchaseProof] = useState<{ receipt: unknown; signature: string } | null>(null);
+  const [advertisingConsent, setAdvertisingConsent] = useState(false);
+
+  useEffect(() => {
+    if (purchaseProof && advertisingConsent) {
+      fbqTrack('Purchase', undefined, undefined, { ...purchaseProof, advertisingConsent });
+    }
+  }, [purchaseProof, advertisingConsent]);
 
   useEffect(() => {
     if (!subId) return;
@@ -23,13 +32,6 @@ const CheckoutSuccess = () => {
 
     const poll = async () => {
       try {
-        const { data, error } = await supabase.functions.invoke('asaas-check-payment', {
-          body: null,
-          method: 'GET' as any,
-          // workaround: pass via query string
-          ...({} as any),
-        });
-        // Use direct fetch as invoke has GET issues
         const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/asaas-check-payment?subscriptionId=${subId}`;
         const res = await fetch(url, {
           headers: {
@@ -37,26 +39,15 @@ const CheckoutSuccess = () => {
             'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
           },
         });
+        if (!res.ok) throw new Error('Não foi possível verificar o pagamento');
         const json = await res.json();
+        if (json.purchase) setPurchaseProof(json.purchase);
 
         if (json.email || json.planName || json.invoiceUrl) {
           setInfo({ email: json.email, planName: json.planName, invoiceUrl: json.invoiceUrl });
         }
         if (json.status === 'active') {
-          setStatus((prev) => {
-            if (prev !== 'active') {
-              fbqTrack('Purchase', {
-                currency: 'BRL',
-                value: typeof json.value === 'number' ? json.value : 0,
-                content_name: json.planName,
-                content_type: 'subscription',
-              }, {
-                email: json.email,
-                country: 'br',
-              });
-            }
-            return 'active';
-          });
+          setStatus('active');
           return;
         }
         if (Date.now() - start > POLL_MAX_MS) {
@@ -147,6 +138,12 @@ const CheckoutSuccess = () => {
           <Button variant="ghost" onClick={() => navigate('/')} className="w-full">
             Voltar ao início
           </Button>
+          {purchaseProof && (
+            <label className="flex items-start gap-3 text-left text-xs text-muted-foreground">
+              <Checkbox checked={advertisingConsent} onCheckedChange={(value) => setAdvertisingConsent(value === true)} />
+              <span>Autorizo compartilhar com a Meta o valor e a confirmação desta compra, além de identificadores do navegador, para medir anúncios. É opcional e não afeta minha assinatura. Posso retirar a autorização desmarcando esta opção.</span>
+            </label>
+          )}
         </CardContent>
       </Card>
     </div>

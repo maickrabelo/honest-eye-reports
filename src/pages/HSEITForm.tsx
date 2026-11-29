@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, memo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { assessmentSubmissionClient } from '@/lib/assessmentSubmissionClient';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -259,10 +260,11 @@ export default function HSEITForm() {
       setIsSubmitting(true);
 
       const respondentToken = crypto.randomUUID();
+      const submission = assessmentSubmissionClient(respondentToken);
       const finalDepartments = isMultiSector ? selectedDepartments : (selectedDepartment ? [selectedDepartment] : []);
       const primaryDepartment = finalDepartments[0] || null;
 
-      const { data: response, error: responseError } = await supabase
+      const { data: response, error: responseError } = await submission
         .from('hseit_responses')
         .insert({
           assessment_id: assessment.id,
@@ -283,7 +285,7 @@ export default function HSEITForm() {
         answer_value: value
       }));
 
-      const { error: answersError } = await supabase
+      const { error: answersError } = await submission
         .from('hseit_answers')
         .insert(answersData);
 
@@ -357,9 +359,10 @@ export default function HSEITForm() {
     try {
       setIsSubmitting(true);
       const respondentToken = crypto.randomUUID();
+      const submission = assessmentSubmissionClient(respondentToken);
       const finalDepartments = isMultiSector ? selectedDepartments : (selectedDepartment ? [selectedDepartment] : []);
       const primaryDepartment = finalDepartments[0] || null;
-      const { data: response, error: responseError } = await supabase
+      const { data: response, error: responseError } = await submission
         .from('hseit_responses')
         .insert({
           assessment_id: assessment.id,
@@ -377,7 +380,7 @@ export default function HSEITForm() {
         question_number: parseInt(qn),
         answer_value: v
       }));
-      const { error: answersError } = await supabase.from('hseit_answers').insert(answersData);
+      const { error: answersError } = await submission.from('hseit_answers').insert(answersData);
       if (answersError) throw answersError;
       setIsCompleted(true);
     } catch (error) {

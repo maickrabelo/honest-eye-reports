@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, memo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { assessmentSubmissionClient } from '@/lib/assessmentSubmissionClient';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -115,13 +116,13 @@ export default function COPSOQForm() {
   };
   const handlePrev = () => { if (currentPage > 0) { setCurrentPage(p => p - 1); setTimeout(scrollToTop, 50); } };
 
-  const buildResponsePayload = () => {
+  const buildResponsePayload = (respondentToken: string) => {
     const finalDepartments = isMultiSector ? selectedDepartments : (selectedDepartment ? [selectedDepartment] : []);
     return {
-      assessment_id: assessment!.id,
+      assessment_id: assessment?.id,
       department: finalDepartments[0] || null,
       departments: finalDepartments.length > 0 ? finalDepartments : null,
-      respondent_token: crypto.randomUUID(),
+      respondent_token: respondentToken,
       demographics: {},
       completed_at: new Date().toISOString(),
     };
@@ -134,10 +135,12 @@ export default function COPSOQForm() {
     if (unanswered.length > 0) { toast({ title: 'Questões não respondidas', description: `Faltam ${unanswered.length} questão(ões).`, variant: 'destructive' }); return; }
     try {
       setIsSubmitting(true);
-      const { data: response, error: re } = await supabase.from('copsoq_responses' as any).insert(buildResponsePayload()).select('id').single();
+      const respondentToken = crypto.randomUUID();
+      const submission = assessmentSubmissionClient(respondentToken);
+      const { data: response, error: re } = await submission.from('copsoq_responses' as any).insert(buildResponsePayload(respondentToken)).select('id').single();
       if (re) throw re;
       const answersData = Object.entries(answers).map(([qn, v]) => ({ response_id: (response as any).id, question_number: parseInt(qn), answer_value: v }));
-      const { error: ae } = await supabase.from('copsoq_answers' as any).insert(answersData);
+      const { error: ae } = await submission.from('copsoq_answers' as any).insert(answersData);
       if (ae) throw ae;
       setIsCompleted(true);
     } catch (e) { console.error(e); toast({ title: 'Erro ao enviar', description: 'Tente novamente.', variant: 'destructive' }); }
@@ -155,10 +158,12 @@ export default function COPSOQForm() {
     if (!assessment) return;
     try {
       setIsSubmitting(true);
-      const { data: response, error: re } = await supabase.from('copsoq_responses' as any).insert(buildResponsePayload()).select('id').single();
+      const respondentToken = crypto.randomUUID();
+      const submission = assessmentSubmissionClient(respondentToken);
+      const { data: response, error: re } = await submission.from('copsoq_responses' as any).insert(buildResponsePayload(respondentToken)).select('id').single();
       if (re) throw re;
       const data = Object.entries(aiAnswers).map(([qn, v]) => ({ response_id: (response as any).id, question_number: parseInt(qn), answer_value: v }));
-      const { error: ae } = await supabase.from('copsoq_answers' as any).insert(data);
+      const { error: ae } = await submission.from('copsoq_answers' as any).insert(data);
       if (ae) throw ae;
       setIsCompleted(true);
     } catch (e) { console.error(e); toast({ title: 'Erro ao enviar', variant: 'destructive' }); }

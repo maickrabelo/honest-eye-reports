@@ -3,6 +3,7 @@
 // - mirrors event server-side via /functions/v1/meta-capi
 // - shares the same event_id for deduplication
 import { supabase } from '@/integrations/supabase/client';
+import { claimPurchase, validConfirmedPurchase } from './purchaseTracking';
 
 declare global {
   interface Window {
@@ -48,8 +49,19 @@ export const fbqTrack = (
   event: StandardEvent,
   params?: Record<string, any>,
   userData?: CapiUserData,
+  confirmed?: { receipt: unknown; signature: string; advertisingConsent: boolean },
 ) => {
-  const event_id = newEventId();
+  let event_id = newEventId();
+  if (event === 'Purchase') {
+    if (!confirmed?.advertisingConsent || !validConfirmedPurchase(confirmed.receipt) ||
+        (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return;
+    let storage: Storage | undefined;
+    try { storage = window.localStorage; } catch { /* Storage can be unavailable. */ }
+    if (!claimPurchase(confirmed.receipt.eventId, storage)) return;
+    event_id = confirmed.receipt.eventId;
+    params = { value: confirmed.receipt.value, currency: confirmed.receipt.currency, content_category: 'ouvidoria' };
+    userData = undefined;
+  }
 
   // 1) Browser Pixel
   try {
@@ -70,6 +82,7 @@ export const fbqTrack = (
       .invoke('meta-capi', {
         body: {
           event_name: event,
+          ...(event === 'Purchase' ? { purchase_proof: confirmed, advertising_consent: true } : {}),
           event_id,
           event_source_url: typeof window !== 'undefined' ? window.location.href : undefined,
           action_source: 'website',

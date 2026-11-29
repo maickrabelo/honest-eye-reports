@@ -1,5 +1,6 @@
 // Meta Conversions API proxy
 // Sends server-side events to Meta to complement the browser Pixel.
+import { verifyReceipt } from '../_shared/purchaseEvidence.ts';
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -53,6 +54,17 @@ Deno.serve(async (req) => {
       });
     }
 
+    let purchaseReceipt = null;
+    if (event_name === 'Purchase') {
+      const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+      purchaseReceipt = secret ? await verifyReceipt(body.purchase_proof, secret) : null;
+      if (!purchaseReceipt || body.advertising_consent !== true || req.headers.get('sec-gpc') === '1') {
+        return new Response(JSON.stringify({ error: 'Confirmed purchase and advertising permission required' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+    }
+
     // Get IP & UA from request
     const fwd = req.headers.get('x-forwarded-for') || '';
     const client_ip_address = ud.client_ip_address || fwd.split(',')[0]?.trim() || undefined;
@@ -82,12 +94,12 @@ Deno.serve(async (req) => {
       data: [
         {
           event_name,
-          event_time: Math.floor(Date.now() / 1000),
-          event_id,
-          event_source_url,
+          event_time: purchaseReceipt?.eventTime ?? Math.floor(Date.now() / 1000),
+          event_id: purchaseReceipt?.eventId ?? event_id,
+          event_source_url: purchaseReceipt ? 'https://soia.app.br/checkout/sucesso' : event_source_url,
           action_source,
           user_data,
-          custom_data,
+          custom_data: purchaseReceipt ? { value: purchaseReceipt.value, currency: purchaseReceipt.currency, content_category: 'ouvidoria' } : custom_data,
         },
       ],
     };

@@ -1,2 +1,4 @@
 - Assessment deletions (HSE-IT, COPSOQ, Burnout, CLASA, Climate) are snapshotted by a BEFORE DELETE trigger into deleted_assessments_backup; restore via restore_deleted_assessment(). Why: deleted questionnaires must be recoverable.
 - Tenant-specific favicons are applied and restored by WhiteLabelProvider when its brand logo matches a registered asset; keep the default document icon unchanged so tenant branding cannot leak into other accounts.
+- Purchase events must use signed backend evidence of the first confirmed Asaas payment and a stable subscription-scoped event ID; this prevents checkout clicks, renewals and receipt reloads from becoming new acquisitions.
+- Public assessment submissions use an ephemeral per-request capability header matched by RLS to their respondent token; invitation reads require the exact invitation token, so public forms work without allowing bulk reads.

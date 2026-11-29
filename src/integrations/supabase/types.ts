@@ -4764,6 +4764,10 @@ export type Database = {
       }
     }
     Functions: {
+      can_manage_assessment_company: {
+        Args: { company: string }
+        Returns: boolean
+      }
       clasa_response_is_open: {
         Args: { _response_id: string }
         Returns: boolean
@@ -4849,6 +4853,7 @@ export type Database = {
       ouvidoria_can_view: { Args: { _company_id: string }; Returns: boolean }
       pulse_create_next_cycle: { Args: { _survey_id: string }; Returns: string }
       pulse_cycle_duration: { Args: { _frequency: string }; Returns: string }
+      request_capability: { Args: { header_name: string }; Returns: string }
       restore_deleted_assessment: {
         Args: { _backup_id: string }
         Returns: undefined
